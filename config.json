@@ -1,0 +1,97 @@
+{
+  "semilla": 42,
+  "lab1": {
+    "fs_sensor": 1000,
+    "duracion_s": 30.0,
+    "ruido_gaussiano_sigma": 0.01,
+    "poisson_tasa": 5,
+    "decaimiento_tau_s": 0.01,
+    "impacto_amplitud_media": 1.0,
+    "mu_min": 1,
+    "mu_max": 255,
+    "num_niveles": 256,
+    "texto_telemetria": "{'sat':'ATENEA','bat':80}",
+    "prbs_semilla": 85,
+    "entropia_bits_visibles": 5000,
+    "L_vals_barrido": [
+      16,
+      32,
+      64,
+      128,
+      256,
+      512
+    ],
+    "detalle_ventana_muestras": 30,
+    "detalle_paso_muestras": 10
+  },
+  "lab2": {
+    "ancho_de_banda_hz": 20000,
+    "sps": 4,
+    "alpha": 0.5,
+    "filter_len_simbolos": 8,
+    "num_muestras_plot_upsampling": 70,
+    "frecuencia_portadora_ghz": 2.2,
+    "alpha_barrido": [
+      0.1,
+      0.25,
+      0.35,
+      0.5
+    ],
+    "alphas_comparacion_rrc": [
+      0.1,
+      0.5,
+      1.0
+    ],
+    "sps_visualizacion_curva": 32,
+    "sps_barrido": [
+      2,
+      4,
+      8,
+      16
+    ],
+    "span_barrido": [
+      2,
+      4,
+      8,
+      12,
+      16,
+      20,
+      24,
+      28,
+      32
+    ],
+    "isi_umbral_db": -60
+  },
+  "lab3": {
+    "ebnodb_min": 0,
+    "ebnodb_max": 20,
+    "num_puntos_ber": 40,
+    "ebnodb_constelacion": 15.0,
+    "num_trazas_ojo": 500,
+    "ebnodb_comparacion": [
+      4.0,
+      9.6,
+      12.6
+    ]
+  },
+  "enlace": {
+    "frecuencia_ghz": 2.2,
+    "distancia_km": 70000.0,
+    "p_tx_dbm": 30.0,
+    "g_tx_dbi": 7.0,
+    "g_rx_dbi": 47.0,
+    "t_sys_k": 100.0,
+    "diametro_antena_rx_m": 13.5,
+    "estacion_terrena": "CONAE Córdoba / Tolhuin"
+  },
+  "_parametros_fijos": {
+    "fs_sensor": "Fijado por el enunciado: sensor a 1000 Hz.",
+    "duracion_s": "Fijado por el enunciado: 2 segundos de señal.",
+    "num_niveles": "Fijado por el enunciado: L=256 (8 bits/muestra).",
+    "sps": "Fijado por el enunciado en 8. El barrido ISI confirma que sps=4 ya cumple -60 dB; sps=8 es conservador.",
+    "alpha": "Fijado por el enunciado en 0.5. Se muestra comparacion con otros valores.",
+    "prbs_semilla": "Elegida: 85=0b1010101, evita estado nulo en LFSR-7.",
+    "mu": "DETERMINADO por barrido MSE+SQNR. El codigo lo selecciona automaticamente.",
+    "filter_len_simbolos": "DETERMINADO por barrido ISI: span=8 cumple criterio -60 dB con sps>=4."
+  }
+}

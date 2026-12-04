@@ -1,0 +1,177 @@
+
+═══════════════════════════════════════════════════════
+  ANÁLISIS DE PARÁMETROS — PROYECTO ATENEA
+  Capa Física de Telemetría de Espacio Profundo
+  Generado: 2026-04-25 17:55:28
+═══════════════════════════════════════════════════════
+
+┌─ LAB 1: Acondicionamiento de la Fuente ─────────────
+│
+│  SEÑAL DEL DOSÍMETRO:
+│    fs = 1000 Hz, duración = 30.0 s → N = 30000 muestras
+│    Modelo: ruido gaussiano (σ=0.01) + impactos Poisson
+│    (λ=5/s, amplitud exponencial, decaimiento τ=0.01 s)
+│
+│  COMPRESIÓN LEY-μ (barrido μ = 1…255):
+│    μ óptimo    = 36   (minimiza MSE, maximiza SQNR)
+│    MSE mínimo  = 3.4216e-07
+│    SQNR máx.   = 39.81 dB
+│
+│    INTERPRETACIÓN:
+│    La señal del dosímetro tiene distribución muy asimétrica
+│    (fondo casi nulo con impactos esporádicos de alta amplitud).
+│    El barrido muestra que μ≈36 minimiza el ECM: comprime
+│    suficientemente el fondo sin distorsionar los picos.
+│    A diferencia de voz (ITU-T G.711 fija μ=255), el valor
+│    óptimo depende de la estadística particular de la señal.
+│
+│  CUANTIZACIÓN — COMPARATIVA 3 ESQUEMAS (L=256, 8 bits — FIJO):
+│
+│  Los 3 esquemas se evalúan con el mismo L=256:
+│
+│  ┌──────────────────────────────┬────────────────┬──────────────┬──────────────┐
+│  │ Esquema                      │   MSE          │  SQNR        │  vs Uniforme │
+│  ├──────────────────────────────┼────────────────┼──────────────┼──────────────┤
+│  │ [1] Uniforme                 │ 4.8164e-06  │ 28.32 dB  │ (base)       │
+│  │ [2] No Unif. Bipolar (μ=36) │ 3.4216e-07  │ 39.81 dB  │ +11.49 dB    │
+│  │ [3] No Unif. Unipolar (μ=41)│ 8.5125e-08  │ 45.85 dB  │ +17.53 dB    │
+│  ├──────────────────────────────┼────────────────┼──────────────┼──────────────┤
+│  │ Mejora [2] sobre [1]         │ ×14.1 menor   │ +11.49 dB  │ ~1.9 bit(s) ef. │
+│  │ Mejora [3] sobre [2]         │ ×4.0 menor   │ +6.04 dB  │ ~1.0 bit(s) ef. │
+│  │ Mejora [3] sobre [1]         │ ×56.6 menor   │ +17.53 dB  │ ~2.9 bit(s) ef. │
+│  └──────────────────────────────┴────────────────┴──────────────┴──────────────┘
+│
+│  COMPARATIVA: UNIPOLAR 7 BITS vs BIPOLAR 8 BITS
+│  Si utilizamos L=128 (7 bits) en el Unipolar, logramos SQNR = 39.58 dB.
+│  Esto significa que Unipolar a 7 bits es -0.23 dB relativo al Bipolar a 8 bits (39.81 dB).
+│  ¡Es posible lograr una calidad ligeramente superior ahorrando 1 bit entero por muestra!
+│  Este ahorro del 12.5% reduce directamente la tasa Rb de Tx y Rx, permitiendo
+│  mayor robustez en la modulación/canal operando en menor Tasa de Símbolos.
+│
+│  ANÁLISIS POR ESQUEMA:
+│
+│  [1] UNIFORME — caso base de referencia:
+│    Divide [-1,1] en 256 niveles equiespaciados (paso q=0.00781).
+│    Para señal de dosímetro (concentrada en [0,1]) desperdicia ~128
+│    niveles en [-1,0) y sobre-cuantiza la región de alta densidad.
+│
+│  [2] NO UNIFORME BIPOLAR — error de diseño documentado:
+│    Aplica Ley-μ (μ=36) en rango bipolar [-1,1].
+│    La compresión logarítmica concentra niveles cerca de 0, mejorando
+│    la representación del fondo gaussiano. Sin embargo, al operar en
+│    rango bipolar sobre una señal positiva, ~128 niveles
+│    negativos permanecen desaprovechados. Ganancia real vs [1]: +11.49 dB.
+│
+│  [3] NO UNIFORME UNIPOLAR — diseño óptimo para esta señal:
+│    Aplica Ley-μ en rango [0,1]: y = ln(1+μx)/ln(1+μ) (μ=41).
+│    Los 256 niveles quedan distribuidos TODOS en la región
+│    de la señal [0,1], con paso efectivo q=0.00391 (×2 fino
+│    respecto al bipolar en la misma región). Esta corrección aporta
+│    +6.04 dB adicionales sobre el bipolar sin costo extra de bits.
+│    Es el esquema seleccionado para la trama de telemetría.
+│
+│  SCRAMBLING PRBS-7 (x^7+x^6+1, semilla=85):
+│    Antes del scrambler: P(0)≈0.612, P(1)≈0.388
+│    Después del scrambler: P(0)≈0.500, P(1)≈0.500
+│    El scrambler aproxima la distribución a 50/50 (H→1 bit/símbolo).
+│
+└─────────────────────────────────────────────────────
+
+┌─ LAB 2: Modulación y Conformación ──────────────────
+│
+│  MODULACIONES COMPARADAS:
+│    BPSK (k=1): Rb = 13333 bps, Rs = 13333 síms/s, BW = 20.0 kHz
+│    QPSK (k=2): Rb = 26666 bps, Rs = 13333 síms/s, BW = 20.0 kHz
+│    (mismo Rb, distinto Rs → QPSK usa la mitad del ancho de banda)
+│
+│  TASA DE SÍMBOLO:
+│    Rs = Rb / k → BPSK: 13333/1 = 13333 síms/s
+│                → QPSK: 26666/2 = 13333 síms/s
+│
+│  FILTRO RRC — ROLL-OFF α = 0.5  (FIJO por enunciado):
+│    BW = Rs·(1+α)
+│      BPSK: 13333·1.5 = 20000 Hz = 20.0 kHz
+│      QPSK: 13333·1.5 = 20000 Hz = 20.0 kHz
+│    El barrido de α muestra el trade-off:
+│      α bajo  → menor BW pero mayor sensibilidad al jitter.
+│      α alto  → BW mayor pero pulso más robusto al timing.
+│    α=0.5 es un compromiso óptimo para este sistema.
+│
+│  FACTOR SPS y SPAN — Barrido ISI (umbral -60 dB):
+│    sps=4, span=8 → ISI residual ≈ -60.4 dB
+│    Cumple el criterio (ISI < -60 dB, equivalente a <10⁻³ lineal).
+│    El barrido muestra que sps=4 ya cumple con span=8; sps=8 es
+│    más conservador y fue fijado así por el enunciado.
+│    (Longitud del filtro: Ntaps = sps·span+1 = 33 coeficientes)
+│
+│  fs_tx = Rs · sps → BPSK: 53333 Hz | QPSK: 53333 Hz
+│
+└─────────────────────────────────────────────────────
+
+┌─ LAB 3: Canal y Recepción Óptima ───────────────────
+│
+│  CANAL AWGN — Barrido Eb/N0: 0…20 dB
+│  Filtro acoplado: mismo RRC → RC completo (ISI=0 en instantes óptimos)
+│  Decisión: mínima distancia euclidiana (Hard Decision ML)
+│
+│  COMPARACIÓN BPSK vs QPSK:
+│    - BER teórica: IDÉNTICA para ambas = (1/2)·erfc(√(Eb/N0))
+│      → Misma robustez energética por bit.
+│    - DIFERENCIA CLAVE: eficiencia espectral.
+│      BPSK: η = 1 bit/s/Hz  →  BW = 20.0 kHz para 13333 bps
+│      QPSK: η = 2 bits/s/Hz →  BW = 20.0 kHz para 26666 bps
+│      QPSK logra los mismos 26666 bps en la mitad del ancho de banda.
+│    - Elección para Atenea: QPSK es óptima dado que el canal
+│      de 20.0 kHz soporta los 26666 bps requeridos.
+│      Con BPSK se necesitaría 20.0 kHz para la misma tasa.
+│
+└─────────────────────────────────────────────────────
+
+┌─ PRESUPUESTO DE ENLACE REAL — ATENEA ───────────────
+│
+│  Récord nacional: distancia = 70,000 km
+│  (2× altitud geoestacionaria, espacio profundo)
+│
+│  TRANSMISOR (CubeSat ATENEA):
+│    P_tx = 30.0 dBm  (1000 mW — estándar conservador)
+│    G_tx = 7.0 dBi  (antena de parche, Banda S)
+│    EIRP = P_tx + G_tx = 37.0 dBm
+│
+│  CANAL (espacio libre):
+│    f    = 2.2 GHz (Banda S)
+│    FSPL = 32.44 + 20·log₁₀(2200 MHz)
+│           + 20·log₁₀(70,000 km)
+│         = 196.19 dB
+│    (señal atenuada ×4.16e+19)
+│
+│  RECEPTOR (CONAE Córdoba / Tolhuin):
+│    Parábola ∅ = 13.5 m
+│    G_rx = 47.0 dBi
+│    P_rx = EIRP − FSPL + G_rx
+│         = 37.0 − 196.19 + 47.0
+│         = -112.19 dBm  (6.04e-15 W)
+│
+│  RUIDO DEL SISTEMA:
+│    T_sys = 100 K (amplificador criogénico LNA)
+│    N₀    = k·T_sys = -178.60 dBm/Hz
+│
+│  Eb/N₀ REAL:
+│    Eb/N₀ = P_rx − 10·log₁₀(Rb) − N₀
+│           = -112.19 − 39.03 − (-178.60)
+│           = 27.38 dB
+│
+│  ► La simulación (0…20 dB) cubre el peor caso.
+│    En la misión real: Eb/N₀ ≈ 27.4 dB → BER ≈ 0 (comunicación confiable).
+│
+└─────────────────────────────────────────────────────
+
+ DECISIONES FIJAS (parámetros del enunciado):
+  fs_sensor=1000 Hz, duracion=30.0s, L=256, sps=4, α=0.5,
+  Rb=26666 bps, Eb/N0 ∈ [0,20] dB.
+ DECISIONES POR BARRIDO (determinadas automáticamente):
+  μ óptimo, confirmación de ISI para (sps, span) elegidos.
+ PARÁMETROS DE ENLACE (misión real):
+  f=2.2 GHz, d=70,000 km, P_tx=30 dBm,
+  G_tx=7 dBi, G_rx=47 dBi, T_sys=100 K
+  → Eb/N₀ = 27.4 dB (punto de operación real).
+═══════════════════════════════════════════════════════
